@@ -3,6 +3,7 @@ import { Header } from './components/Header';
 import { LoginPage } from './components/LoginPage';
 import { HomeSection } from './components/HomeSection';
 import { AiDictionarySection } from './components/AiDictionarySection';
+import { LectureExplainerSection } from './components/LectureExplainerSection';
 import { OsceSkillsSection } from './components/OsceSkillsSection';
 import { DripCalculatorSection } from './components/DripCalculatorSection';
 import { EmergencySection } from './components/EmergencySection';
@@ -306,6 +307,11 @@ function AppShell() {
             <MyProgressSection />
           </ErrorBoundary>
         )}
+        {activeTab === 'lecture-explainer' && (
+  <ErrorBoundary sectionName="اشرح لي المحاضرة">
+    <LectureExplainerSection />
+  </ErrorBoundary>
+)}
       </main>
 
       {/* Footer */}
