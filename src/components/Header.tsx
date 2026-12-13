@@ -20,6 +20,7 @@ export const Header: React.FC<HeaderProps> = ({
   const navItems = [
     { id: 'home', label: 'الرئيسية' },
     { id: 'dictionary', label: 'القاموس والذكاء الاصطناعي 🩺' },
+    { id: 'lecture-explainer', label: 'اشرح لي المحاضرة 📚' },
     { id: 'skills', label: 'مهارات OSCE' },
     { id: 'calculator', label: 'حاسبة المحاليل 🧮' },
     { id: 'emergency', label: 'طوارئ ⚡' },
