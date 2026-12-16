@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { useAuth } from '../context/AuthContext';
 import { useOsceSkills } from '../context/OsceSkillsContext';
+import { fromPositional, percentFor } from '../lib/osceProgress';
 
 export const MyProgressSection: React.FC = () => {
   const { user, fullName, email, isSubscribed, deleteAccount } = useAuth();
@@ -31,17 +32,20 @@ export const MyProgressSection: React.FC = () => {
     (async () => {
       const { data } = await supabase
         .from('osce_progress')
-        .select('skill_id, completed_steps')
+        .select('skill_id, completed_step_ids, completed_steps')
         .eq('user_id', user.id);
 
       const map: Record<string, number> = {};
       if (data) {
         for (const row of data) {
-          const steps = row.completed_steps as boolean[];
           const skill = skills.find((s) => s.id === row.skill_id);
-          const total = skill ? skill.steps.length : steps.length;
-          const done = steps.filter(Boolean).length;
-          map[row.skill_id] = total > 0 ? Math.round((done / total) * 100) : 0;
+          if (!skill) continue;
+          const ids = Array.isArray(row.completed_step_ids)
+            ? (row.completed_step_ids as string[])
+            : [];
+          // صف لسه بالشكل القديم (مصفوفة بوليان)؟ بنحوّله بترتيب الخطوات الحالي
+          const completed = ids.length > 0 ? ids : fromPositional(skill, row.completed_steps);
+          map[row.skill_id] = percentFor(skill, completed);
         }
       }
       setSkillProgress(map);

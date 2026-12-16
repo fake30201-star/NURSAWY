@@ -9,7 +9,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { supabase } from '../lib/supabaseClient';
 import { OSCE_SKILLS as BUNDLED_SKILLS } from '../data/clinicalData';
 import { useAuth } from './AuthContext';
-import type { OsceSkill } from '../types';
+import type { OsceSkill, OsceStep } from '../types';
 
 export interface OsceSkillRow {
   id: string;
@@ -39,17 +39,42 @@ const LOAD_TIMEOUT_MS = 8000;
 export const OSCE_SKILL_COLUMNS =
   'id, sort_order, title, category, video_url, description, steps, is_active';
 
+/**
+ * الخطوات بتتقري من الجدول بشكلين:
+ * - الشكل الجديد: { id, en, ar } — وده اللي بيمشي عليه كل حاجة دلوقتي.
+ * - الشكل القديم (وقت الترقية): نص واحد "EN||AR" — بنقسّمه ونديله id مؤقت
+ *   بنفس قاعدة الترقية `<skill_id>:<رقمه>`، عشان التقدم مايتلخبطش في الفترة بين
+ *   نشر الكود وتشغيل سكريبت الترقية.
+ */
+export function normalizeSteps(raw: unknown, skillId: string): OsceStep[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item, index) => {
+      if (typeof item === 'string') {
+        const [en, ar] = item.split('||');
+        return { id: `${skillId}:${index + 1}`, en: en || '', ar: ar || '' };
+      }
+      if (item && typeof item === 'object') {
+        const step = item as { id?: unknown; en?: unknown; ar?: unknown };
+        return {
+          id: typeof step.id === 'string' && step.id ? step.id : `${skillId}:${index + 1}`,
+          en: typeof step.en === 'string' ? step.en : '',
+          ar: typeof step.ar === 'string' ? step.ar : '',
+        };
+      }
+      return null;
+    })
+    .filter((step): step is OsceStep => step !== null);
+}
+
 export function rowToSkill(row: OsceSkillRow): OsceSkill {
-  const steps = Array.isArray(row.steps)
-    ? row.steps.filter((step): step is string => typeof step === 'string')
-    : [];
   return {
     id: row.id,
     title: row.title || '',
     category: row.category || '',
     videoUrl: row.video_url || '',
     description: row.description || '',
-    steps,
+    steps: normalizeSteps(row.steps, row.id),
   };
 }
 

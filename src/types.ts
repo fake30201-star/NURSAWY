@@ -9,13 +9,21 @@ export interface ClinicalQueryResponse {
   criticalAlert: string;
 }
 
+// كل خطوة ليها معرّف ثابت، والتقدم بيتخزن بالمعرّف ده مش بترتيبها —
+// عشان لو اتضافت خطوة في النص أو اترتبت الخطوات، علامات الطالب تفضل على خطواتها.
+export interface OsceStep {
+  id: string;
+  en: string;
+  ar: string;
+}
+
 export interface OsceSkill {
   id: string;
   title: string;
   category: string;
   videoUrl: string;
   description: string;
-  steps: string[];
+  steps: OsceStep[];
 }
 
 export interface SbarReport {

@@ -1,7 +1,8 @@
-import { CheckCircle2, Crown, ExternalLink, FileText, Loader2, Mail, MailOpen, Megaphone, Plus, RotateCcw, Save, Shield, ShieldOff, Star, StarOff, Trash2, Users, Video } from 'lucide-react';
+import { Crown, FileText, Loader2, Mail, MailOpen, Megaphone, Plus, RotateCcw, Shield, ShieldOff, Star, StarOff, Trash2, Users, Video } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
-import { isValidVideoUrl, useOsceSkills } from '../context/OsceSkillsContext';
+import { useOsceSkills } from '../context/OsceSkillsContext';
+import { NewOsceSkillForm, OsceSkillEditor } from './OsceSkillEditor';
 import { OSCE_SKILLS as BUNDLED_SKILLS } from '../data/clinicalData';
 
 interface ProfileRow {
@@ -45,12 +46,6 @@ export const AdminDashboard: React.FC = () => {
   const [messages, setMessages] = useState<ContactMessageRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
-
-  // تعديل رابط فيديو أي مهارة OSCE — التغيير بيتحفظ في جدول osce_skills على Supabase
-  const [videoEdits, setVideoEdits] = useState<Record<string, string>>({});
-  const [savingSkillId, setSavingSkillId] = useState<string | null>(null);
-  const [savedSkillId, setSavedSkillId] = useState<string | null>(null);
-  const [badUrlSkillId, setBadUrlSkillId] = useState<string | null>(null);
 
   // زرار "كمّل المهارات الناقصة": بيضيف المهارات اللي مش موجودة في الجدول من النسخة
   // المدمجة في الكود، ومايلمسش أي مهارة موجودة أصلًا (يعني تعديلاته آمنة).
@@ -96,36 +91,6 @@ export const AdminDashboard: React.FC = () => {
       await reloadOsceSkills();
     }
     setFillingSkills(false);
-  };
-
-  const videoValue = (skillId: string, current: string) =>
-    videoEdits[skillId] !== undefined ? videoEdits[skillId] : current;
-
-  const saveSkillVideo = async (skillId: string, current: string) => {
-    const url = videoValue(skillId, current).trim();
-    if (!isValidVideoUrl(url)) {
-      setBadUrlSkillId(skillId);
-      return;
-    }
-    setBadUrlSkillId(null);
-    setSavingSkillId(skillId);
-    const { error } = await supabase
-      .from('osce_skills')
-      .update({ video_url: url, updated_at: new Date().toISOString() })
-      .eq('id', skillId);
-    if (error) {
-      alert('حصل خطأ أثناء الحفظ: ' + error.message);
-    } else {
-      setVideoEdits((prev) => {
-        const next = { ...prev };
-        delete next[skillId];
-        return next;
-      });
-      setSavedSkillId(skillId);
-      await reloadOsceSkills();
-      setTimeout(() => setSavedSkillId((id) => (id === skillId ? null : id)), 3000);
-    }
-    setSavingSkillId(null);
   };
 
   // New announcement form
@@ -308,64 +273,11 @@ export const AdminDashboard: React.FC = () => {
           </div>
         )}
 
-        <div className="divide-y divide-purple-500/5">
-          {osceSkills.map((skill) => {
-            const value = videoValue(skill.id, skill.videoUrl);
-            const isSaving = savingSkillId === skill.id;
-            const isSaved = savedSkillId === skill.id;
-            const dirty = value.trim() !== skill.videoUrl.trim();
-            const badUrl = badUrlSkillId === skill.id;
-            return (
-              <div key={skill.id} className="p-4 space-y-2">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm font-bold text-slate-200 truncate">{skill.title}</p>
-                  <span className="shrink-0 text-[11px] text-slate-500">
-                    {skill.steps.length} خطوة · {skill.id}
-                  </span>
-                </div>
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                  <input
-                    type="url"
-                    dir="ltr"
-                    value={value}
-                    onChange={(e) => setVideoEdits((prev) => ({ ...prev, [skill.id]: e.target.value }))}
-                    placeholder="https://youtu.be/..."
-                    className={`flex-1 rounded-xl bg-slate-950 border text-slate-100 py-2 px-3 text-xs focus:outline-none ${
-                      badUrl ? 'border-red-500/60 focus:border-red-500' : 'border-purple-500/20 focus:border-purple-500/60'
-                    }`}
-                  />
-                  <button
-                    onClick={() => saveSkillVideo(skill.id, skill.videoUrl)}
-                    disabled={isSaving || !dirty}
-                    className="shrink-0 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-600 text-white text-xs font-bold cursor-pointer disabled:opacity-40"
-                  >
-                    {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                    حفظ
-                  </button>
-                  {value.trim() && (
-                    <a
-                      href={value.trim()}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="shrink-0 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold hover:bg-slate-700"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" /> فتح
-                    </a>
-                  )}
-                  {isSaved && (
-                    <span className="shrink-0 flex items-center gap-1 text-emerald-400 text-xs font-bold">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> اتحفظ
-                    </span>
-                  )}
-                </div>
-                {badUrl && (
-                  <p className="text-[11px] text-red-400 font-bold">
-                    الرابط ده مش رابط يوتيوب — الزق رابط Share عادي زي https://youtu.be/xxxxxxx (أو سيب الخانة فاضية لمسح الفيديو)
-                  </p>
-                )}
-              </div>
-            );
-          })}
+        <div>
+          {osceSkills.map((skill) => (
+            <OsceSkillEditor key={skill.id} skill={skill} />
+          ))}
+          <NewOsceSkillForm />
         </div>
       </div>
 

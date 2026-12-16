@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useOsceSkills } from '../context/OsceSkillsContext';
+import type { ProgressMap } from '../lib/osceProgress';
 import { Video, CheckCircle2, RotateCcw, Sparkles, Loader2, Award, Lightbulb, ChevronRight, ChevronLeft } from 'lucide-react';
 import { askPuterAI } from '../lib/puterAi';
 
@@ -29,13 +30,13 @@ function toEmbedUrl(url: string): string | null {
 }
 
 interface OsceSkillsSectionProps {
-  completedStepsMap: Record<string, boolean[]>;
-  onToggleStep: (skillId: string, stepIndex: number) => void;
+  progress: ProgressMap;
+  onToggleStep: (skillId: string, stepId: string) => void;
   onResetSkill: (skillId: string) => void;
 }
 
 export const OsceSkillsSection: React.FC<OsceSkillsSectionProps> = ({
-  completedStepsMap,
+  progress,
   onToggleStep,
   onResetSkill,
 }) => {
@@ -57,14 +58,14 @@ export const OsceSkillsSection: React.FC<OsceSkillsSectionProps> = ({
     );
   }
 
-  const skillStepsState = completedStepsMap[activeSkill.id] || new Array(activeSkill.steps.length).fill(false);
+  const completedIds = progress[activeSkill.id] || [];
   const embedUrl = toEmbedUrl(activeSkill.videoUrl);
 
   const activeIndex = skills.findIndex((s) => s.id === activeSkill.id);
   const prevSkill = skills[(activeIndex - 1 + skills.length) % skills.length];
   const nextSkill = skills[(activeIndex + 1) % skills.length];
 
-  const completedCount = skillStepsState.filter(Boolean).length;
+  const completedCount = activeSkill.steps.filter((step) => completedIds.includes(step.id)).length;
   const totalSteps = activeSkill.steps.length;
   const skillProgressPercent = totalSteps > 0 ? Math.round((completedCount / totalSteps) * 100) : 0;
 
@@ -102,7 +103,9 @@ export const OsceSkillsSection: React.FC<OsceSkillsSectionProps> = ({
     setEvalLoading(true);
     setAiAdvice(null);
     try {
-      const completedStepsList = activeSkill.steps.filter((_, idx) => skillStepsState[idx]);
+      const completedStepsList = activeSkill.steps
+        .filter((step) => completedIds.includes(step.id))
+        .map((step) => step.en);
       const systemPrompt = 'أنت مقيم إكلينيكي واختبارات OSCE للتمريض، قدم ملاحظات بناءة ونصائح دقيقة للتعقيم وتفادي العدوى.';
       const prompt = `المهارة: ${activeSkill.title}
 الخطوات المكتملة: ${completedCount} من أصل ${totalSteps}.
@@ -204,14 +207,13 @@ export const OsceSkillsSection: React.FC<OsceSkillsSectionProps> = ({
 
           {/* Checklist */}
           <div className="border-t border-purple-500/10 p-5 space-y-2.5">
-            {activeSkill.steps.map((stepText, idx) => {
-              const isChecked = skillStepsState[idx];
-              const parts = stepText.split('||');
-              const original = parts[0];
-              const translation = parts[1];
+            {activeSkill.steps.map((step) => {
+              const isChecked = completedIds.includes(step.id);
+              const original = step.en;
+              const translation = step.ar;
               return (
                 <label
-                  key={idx}
+                  key={step.id}
                   className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
                     isChecked
                       ? 'bg-emerald-950/30 border-emerald-500/30'
@@ -221,7 +223,7 @@ export const OsceSkillsSection: React.FC<OsceSkillsSectionProps> = ({
                   <input
                     type="checkbox"
                     checked={isChecked}
-                    onChange={() => onToggleStep(activeSkill.id, idx)}
+                    onChange={() => onToggleStep(activeSkill.id, step.id)}
                     className="mt-1 w-4 h-4 accent-emerald-500 cursor-pointer shrink-0"
                   />
                   <span className={`flex-1 ${isChecked ? 'opacity-80' : ''}`}>
