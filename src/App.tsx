@@ -20,15 +20,16 @@ import { ContactSection } from './components/ContactSection';
 import { AnnouncementBanner } from './components/AnnouncementBanner';
 import { EditableText } from './components/EditableText';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { OSCE_SKILLS } from './data/clinicalData';
+import { OsceSkillsProvider, useOsceSkills } from './context/OsceSkillsContext';
+import type { OsceSkill } from './types';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SiteContentProvider } from './context/SiteContentContext';
 import { supabase } from './lib/supabaseClient';
 import { useReminderAlerts } from './hooks/useReminderAlerts';
 
-function buildEmptyProgress(): Record<string, boolean[]> {
+function buildEmptyProgress(skills: OsceSkill[]): Record<string, boolean[]> {
   const initial: Record<string, boolean[]> = {};
-  OSCE_SKILLS.forEach((skill) => {
+  skills.forEach((skill) => {
     initial[skill.id] = new Array(skill.steps.length).fill(false);
   });
   return initial;
@@ -36,6 +37,8 @@ function buildEmptyProgress(): Record<string, boolean[]> {
 
 function AppShell() {
   const { user, isLoggedIn, loading: authLoading, isPharmacy } = useAuth();
+  // المهارات بتيجي من جدول osce_skills على Supabase، وبترجع للنسخة المدمجة لو الجدول مش جاهز
+  const { skills: osceSkills } = useOsceSkills();
   const [activeTab, setActiveTab] = useState<string>('home');
   const [darkMode, setDarkMode] = useState<boolean>(true);
 
@@ -51,7 +54,7 @@ function AppShell() {
     } catch (e) {
       console.error(e);
     }
-    return buildEmptyProgress();
+    return buildEmptyProgress(osceSkills);
   });
 
   // بيمنع إن أول تحميل للتقدم من Supabase يترفع تاني فورًا كـ "حفظ" لنفس البيانات
@@ -83,7 +86,7 @@ function AppShell() {
 
       if (data && data.length > 0) {
         // فيه تقدم محفوظ في الحساب بالفعل: نستخدمه هو
-        const remoteMap: Record<string, boolean[]> = buildEmptyProgress();
+        const remoteMap: Record<string, boolean[]> = buildEmptyProgress(osceSkills);
         for (const row of data) {
           remoteMap[row.skill_id] = row.completed_steps as boolean[];
         }
@@ -116,10 +119,31 @@ function AppShell() {
     }
   }, [completedStepsMap]);
 
+  // لو المهارات اتحمّلت بعد أول رسم (أو اتغير عدد خطوات مهارة من لوحة التحكم)،
+  // بنظبط شكل خريطة التقدم: كل مهارة ليها صف بطول خطواتها الحقيقي، من غير ما نضيّع أي شغف محفوظ.
+  useEffect(() => {
+    if (osceSkills.length === 0) return;
+    setCompletedStepsMap((prev) => {
+      let changed = false;
+      const next: Record<string, boolean[]> = { ...prev };
+      for (const skill of osceSkills) {
+        const current = next[skill.id];
+        if (!current) {
+          next[skill.id] = new Array(skill.steps.length).fill(false);
+          changed = true;
+        } else if (current.length !== skill.steps.length) {
+          next[skill.id] = Array.from({ length: skill.steps.length }, (_, i) => !!current[i]);
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [osceSkills]);
+
   // Calculate global progress
   let totalGlobalSteps = 0;
   let totalGlobalCompleted = 0;
-  OSCE_SKILLS.forEach((skill) => {
+  osceSkills.forEach((skill) => {
     const steps = completedStepsMap[skill.id] || [];
     totalGlobalSteps += skill.steps.length;
     totalGlobalCompleted += steps.filter(Boolean).length;
@@ -144,7 +168,8 @@ function AppShell() {
 
   const handleToggleStep = (skillId: string, stepIndex: number) => {
     setCompletedStepsMap((prev) => {
-      const skillSteps = prev[skillId] ? [...prev[skillId]] : new Array(5).fill(false);
+      const skillLength = osceSkills.find((s) => s.id === skillId)?.steps.length ?? 5;
+      const skillSteps = prev[skillId] ? [...prev[skillId]] : new Array(skillLength).fill(false);
       skillSteps[stepIndex] = !skillSteps[stepIndex];
       persistSkillProgress(skillId, skillSteps);
       return { ...prev, [skillId]: skillSteps };
@@ -153,7 +178,7 @@ function AppShell() {
 
   const handleResetSkill = (skillId: string) => {
     setCompletedStepsMap((prev) => {
-      const skill = OSCE_SKILLS.find((s) => s.id === skillId);
+      const skill = osceSkills.find((s) => s.id === skillId);
       const count = skill ? skill.steps.length : 5;
       const resetSteps = new Array(count).fill(false);
       persistSkillProgress(skillId, resetSteps);
@@ -354,9 +379,11 @@ function AppShell() {
 export default function App() {
   return (
     <AuthProvider>
-      <SiteContentProvider>
-        <AppShell />
-      </SiteContentProvider>
+      <OsceSkillsProvider>
+        <SiteContentProvider>
+          <AppShell />
+        </SiteContentProvider>
+      </OsceSkillsProvider>
     </AuthProvider>
   );
 }
