@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Header } from './components/Header';
 import { LoginPage } from './components/LoginPage';
+import { LandingPage } from './components/LandingPage';
 import { HomeSection } from './components/HomeSection';
 import { AiDictionarySection } from './components/AiDictionarySection';
 import { LectureExplainerSection } from './components/LectureExplainerSection';
@@ -180,21 +181,30 @@ function AppShell() {
           <div className="absolute top-0 right-1/4 w-[500px] h-[500px] bg-purple-600/10 rounded-full blur-[120px] animate-pulse" />
           <div className="absolute bottom-1/3 left-1/4 w-[500px] h-[500px] bg-cyan-600/10 rounded-full blur-[120px] animate-pulse" />
         </div>
-        <header className="relative z-10 flex items-center justify-center gap-3 py-8">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-cyan-400 p-[2px] shadow-lg shadow-purple-500/30">
-            <div className="w-full h-full bg-slate-950 rounded-[14px] flex items-center justify-center text-cyan-400 font-black text-lg">
-              N
-            </div>
-          </div>
-          <span className="font-extrabold text-2xl tracking-tight bg-gradient-to-r from-white via-purple-200 to-cyan-300 bg-clip-text text-transparent">
-            Nursawy
-          </span>
-        </header>
-        <main className="relative z-10 px-4 pb-12">
-          <ErrorBoundary sectionName="تسجيل الدخول">
-            <LoginPage onSuccess={() => setActiveTab('home')} />
+        {/* صفحة الهبوط العامة: بتظهر للزائر قبل تسجيل الدخول، وفورم الدخول نفسه زي ما هو تحتها */}
+        <div className="relative z-10">
+          <ErrorBoundary sectionName="الصفحة التعريفية">
+            <LandingPage />
           </ErrorBoundary>
-        </main>
+        </div>
+
+        <section id="login" className="relative z-10 scroll-mt-16 border-t border-purple-500/10">
+          <header className="relative z-10 flex items-center justify-center gap-3 py-8">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-cyan-400 p-[2px] shadow-lg shadow-purple-500/30">
+              <div className="w-full h-full bg-slate-950 rounded-[14px] flex items-center justify-center text-cyan-400 font-black text-lg">
+                N
+              </div>
+            </div>
+            <span className="font-extrabold text-2xl tracking-tight bg-gradient-to-r from-white via-purple-200 to-cyan-300 bg-clip-text text-transparent">
+              Nursawy
+            </span>
+          </header>
+          <main className="relative z-10 px-4 pb-12">
+            <ErrorBoundary sectionName="تسجيل الدخول">
+              <LoginPage onSuccess={() => setActiveTab('home')} />
+            </ErrorBoundary>
+          </main>
+        </section>
       </div>
     );
   }

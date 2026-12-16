@@ -1,6 +1,7 @@
 import React from 'react';
 import { Activity, Stethoscope, Sparkles, Moon, Sun, ShieldCheck, LogOut, Crown } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { CONTENT_SECTIONS } from '../data/siteSections';
 import { NotificationBell } from './NotificationBell';
 
 interface HeaderProps {
@@ -19,17 +20,10 @@ export const Header: React.FC<HeaderProps> = ({
   const { isLoggedIn, logout, email, isAdmin, fullName, isPharmacy, user } = useAuth();
   const navItems = [
     { id: 'home', label: 'الرئيسية' },
-    { id: 'dictionary', label: 'القاموس والذكاء الاصطناعي 🩺' },
-    { id: 'lecture-explainer', label: 'اشرح لي المحاضرة 📚' },
-    { id: 'skills', label: 'مهارات OSCE' },
-    { id: 'calculator', label: 'حاسبة المحاليل 🧮' },
-    { id: 'emergency', label: 'طوارئ ⚡' },
-    { id: 'handover', label: 'المناوبات SBAR 📝' },
-    { id: 'case-sim', label: 'محاكي الحالات 🎓' },
-    { id: 'clinical-guides', label: 'الأدلة السريرية 📚' },
-    ...(isLoggedIn
-      ? [{ id: 'pharmacy', label: isPharmacy ? 'لوحة الصيدلية 💊' : 'اطلب من الصيدلية 💊' }]
-      : []),
+    ...CONTENT_SECTIONS.filter((section) => section.id !== 'pharmacy' || isLoggedIn).map((section) => ({
+      id: section.id,
+      label: isPharmacy && section.labelWhenPharmacy ? section.labelWhenPharmacy : section.label,
+    })),
     ...(isLoggedIn ? [{ id: 'reminders', label: 'التذكيرات 🔔' }] : []),
     ...(isLoggedIn ? [{ id: 'contact', label: 'تواصل معنا 💬' }] : []),
     ...(isAdmin ? [{ id: 'admin', label: 'لوحة التحكم 👑' }] : []),
