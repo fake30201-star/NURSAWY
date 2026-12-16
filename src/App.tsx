@@ -21,19 +21,20 @@ import { AnnouncementBanner } from './components/AnnouncementBanner';
 import { EditableText } from './components/EditableText';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OsceSkillsProvider, useOsceSkills } from './context/OsceSkillsContext';
-import type { OsceSkill } from './types';
+import {
+  LEGACY_LOCAL_PROGRESS_KEY,
+  LOCAL_PROGRESS_KEY,
+  fromPositional,
+  migrateLegacyLocal,
+  overallPercent,
+  toPositional,
+  type ProgressMap,
+} from './lib/osceProgress';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SiteContentProvider } from './context/SiteContentContext';
 import { supabase } from './lib/supabaseClient';
 import { useReminderAlerts } from './hooks/useReminderAlerts';
 
-function buildEmptyProgress(skills: OsceSkill[]): Record<string, boolean[]> {
-  const initial: Record<string, boolean[]> = {};
-  skills.forEach((skill) => {
-    initial[skill.id] = new Array(skill.steps.length).fill(false);
-  });
-  return initial;
-}
 
 function AppShell() {
   const { user, isLoggedIn, loading: authLoading, isPharmacy } = useAuth();
@@ -47,23 +48,43 @@ function AppShell() {
   useReminderAlerts(isLoggedIn ? user?.id : null);
 
   // OSCE Skills state: { skillId: [true, false, ...] }
-  const [completedStepsMap, setCompletedStepsMap] = useState<Record<string, boolean[]>>(() => {
+  // تقدم OSCE: { skillId: [stepId, ...] } — بيتخزن بمعرّفات الخطوات، مش بترتيبها،
+  // عشان لو اتضافت خطوة في النص أو الخطوات اترتبت تاني، علامات الطالب تفضل على خطواتها.
+  const [progress, setProgress] = useState<ProgressMap>(() => {
     try {
-      const saved = localStorage.getItem('nursawy_osce_progress');
-      if (saved) return JSON.parse(saved);
+      const saved = localStorage.getItem(LOCAL_PROGRESS_KEY);
+      if (saved) return JSON.parse(saved) as ProgressMap;
     } catch (e) {
       console.error(e);
     }
-    return buildEmptyProgress(osceSkills);
+    return {};
   });
 
   // بيمنع إن أول تحميل للتقدم من Supabase يترفع تاني فورًا كـ "حفظ" لنفس البيانات
   const skipNextRemoteWrite = useRef(false);
   const progressLoadedForUser = useRef<string | null>(null);
+  const legacyLocalChecked = useRef(false);
+
+  // تحويل التقدم القديم المحفوظ على الجهاز (مصفوفة true/false) لمعرّفات خطوات.
+  // بيستنى لحد ما المهارات تتحمّل عشان يعرف ترتيب الخطوات، وبيشتغل مرة واحدة بس،
+  // وبيقرا المفتاح القديم من غير ما يمسحه.
+  useEffect(() => {
+    if (legacyLocalChecked.current || osceSkills.length === 0) return;
+    legacyLocalChecked.current = true;
+    try {
+      if (localStorage.getItem(LOCAL_PROGRESS_KEY)) return;
+      const legacy = localStorage.getItem(LEGACY_LOCAL_PROGRESS_KEY);
+      if (!legacy) return;
+      const migrated = migrateLegacyLocal(JSON.parse(legacy), osceSkills);
+      if (Object.keys(migrated).length > 0) setProgress(migrated);
+    } catch (e) {
+      console.error(e);
+    }
+  }, [osceSkills]);
 
   // لو المستخدم مسجل دخوله: نجيب تقدمه المحفوظ من Supabase، أو نرفع تقدمه المحلي أول مرة لو حسابه جديد
   useEffect(() => {
-    if (authLoading) return;
+    if (authLoading || osceSkills.length === 0) return;
 
     if (!isLoggedIn || !user) {
       progressLoadedForUser.current = null;
@@ -76,7 +97,7 @@ function AppShell() {
     (async () => {
       const { data, error } = await supabase
         .from('osce_progress')
-        .select('skill_id, completed_steps')
+        .select('skill_id, completed_step_ids, completed_steps')
         .eq('user_id', user.id);
 
       if (error) {
@@ -85,104 +106,90 @@ function AppShell() {
       }
 
       if (data && data.length > 0) {
-        // فيه تقدم محفوظ في الحساب بالفعل: نستخدمه هو
-        const remoteMap: Record<string, boolean[]> = buildEmptyProgress(osceSkills);
+        // فيه تقدم محفوظ في الحساب بالفعل: نستخدمه هو.
+        // الأفضلية لمعرّفات الخطوات، ولو الصف لسه بالشكل القديم (مصفوفة بوليان)
+        // بنحوّله بترتيب الخطوات الحالي — يعني الطالب اللي ما فتحش الموقع بعد التحديث
+        // تقدمه بيظهر صح من أول مرة.
+        const remoteMap: ProgressMap = {};
         for (const row of data) {
-          remoteMap[row.skill_id] = row.completed_steps as boolean[];
+          const skill = osceSkills.find((s) => s.id === row.skill_id);
+          const ids = Array.isArray(row.completed_step_ids)
+            ? (row.completed_step_ids as string[])
+            : [];
+          remoteMap[row.skill_id] =
+            ids.length > 0 ? ids : skill ? fromPositional(skill, row.completed_steps) : [];
         }
         skipNextRemoteWrite.current = true;
-        setCompletedStepsMap(remoteMap);
+        setProgress(remoteMap);
       } else {
         // حساب جديد مفيهوش تقدم محفوظ لسه: نرفع أي تقدم محلي موجود على الجهاز ده كبداية لحسابه
-        const rows = Object.entries(completedStepsMap)
-          .filter(([, steps]) => steps.some(Boolean))
-          .map(([skill_id, completed_steps]) => ({
-            user_id: user.id,
-            skill_id,
-            completed_steps,
-            updated_at: new Date().toISOString(),
-          }));
+        const rows = (Object.entries(progress) as [string, string[]][])
+          .filter(([, ids]) => ids.length > 0)
+          .map(([skill_id, ids]) => {
+            const skill = osceSkills.find((s) => s.id === skill_id);
+            return {
+              user_id: user.id,
+              skill_id,
+              completed_step_ids: ids,
+              completed_steps: skill ? toPositional(skill, ids) : [],
+              updated_at: new Date().toISOString(),
+            };
+          });
         if (rows.length > 0) {
           await supabase.from('osce_progress').upsert(rows);
         }
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoggedIn, user?.id, authLoading]);
+  }, [isLoggedIn, user?.id, authLoading, osceSkills]);
 
   // حفظ التقدم محليًا دايمًا (نسخة احتياطية سريعة، وتشتغل حتى للزوار الغير مسجلين)
   useEffect(() => {
     try {
-      localStorage.setItem('nursawy_osce_progress', JSON.stringify(completedStepsMap));
+      localStorage.setItem(LOCAL_PROGRESS_KEY, JSON.stringify(progress));
     } catch (e) {
       console.error(e);
     }
-  }, [completedStepsMap]);
+  }, [progress]);
 
-  // لو المهارات اتحمّلت بعد أول رسم (أو اتغير عدد خطوات مهارة من لوحة التحكم)،
-  // بنظبط شكل خريطة التقدم: كل مهارة ليها صف بطول خطواتها الحقيقي، من غير ما نضيّع أي شغف محفوظ.
-  useEffect(() => {
-    if (osceSkills.length === 0) return;
-    setCompletedStepsMap((prev) => {
-      let changed = false;
-      const next: Record<string, boolean[]> = { ...prev };
-      for (const skill of osceSkills) {
-        const current = next[skill.id];
-        if (!current) {
-          next[skill.id] = new Array(skill.steps.length).fill(false);
-          changed = true;
-        } else if (current.length !== skill.steps.length) {
-          next[skill.id] = Array.from({ length: skill.steps.length }, (_, i) => !!current[i]);
-          changed = true;
-        }
-      }
-      return changed ? next : prev;
-    });
-  }, [osceSkills]);
+  // نسبة الإنجاز الكلية
+  const overallProgress = overallPercent(osceSkills, progress);
 
-  // Calculate global progress
-  let totalGlobalSteps = 0;
-  let totalGlobalCompleted = 0;
-  osceSkills.forEach((skill) => {
-    const steps = completedStepsMap[skill.id] || [];
-    totalGlobalSteps += skill.steps.length;
-    totalGlobalCompleted += steps.filter(Boolean).length;
-  });
-  const overallProgress = totalGlobalSteps > 0 ? Math.round((totalGlobalCompleted / totalGlobalSteps) * 100) : 0;
-
-  // بيحفظ تعديل مهارة واحدة في حساب المستخدم على Supabase (لو مسجل دخوله)
-  const persistSkillProgress = async (skillId: string, steps: boolean[]) => {
+  // بيحفظ تعديل مهارة واحدة في حساب المستخدم على Supabase (لو مسجل دخوله).
+  // بنكتب العمودين: completed_step_ids (الجديد، اللي الموقع بيقرا منه) و
+  // completed_steps (القديم، بنسيبه محدّث لحد ما نتأكد إن الترقية تمام).
+  const persistSkillProgress = async (skillId: string, ids: string[]) => {
     if (skipNextRemoteWrite.current) {
       skipNextRemoteWrite.current = false;
       return;
     }
     if (!isLoggedIn || !user) return;
+    const skill = osceSkills.find((s) => s.id === skillId);
     const { error } = await supabase.from('osce_progress').upsert({
       user_id: user.id,
       skill_id: skillId,
-      completed_steps: steps,
+      completed_step_ids: ids,
+      completed_steps: skill ? toPositional(skill, ids) : [],
       updated_at: new Date().toISOString(),
     });
     if (error) console.error('تعذر حفظ تقدم المهارة في الحساب:', error.message);
   };
 
-  const handleToggleStep = (skillId: string, stepIndex: number) => {
-    setCompletedStepsMap((prev) => {
-      const skillLength = osceSkills.find((s) => s.id === skillId)?.steps.length ?? 5;
-      const skillSteps = prev[skillId] ? [...prev[skillId]] : new Array(skillLength).fill(false);
-      skillSteps[stepIndex] = !skillSteps[stepIndex];
-      persistSkillProgress(skillId, skillSteps);
-      return { ...prev, [skillId]: skillSteps };
+  const handleToggleStep = (skillId: string, stepId: string) => {
+    setProgress((prev) => {
+      const current = prev[skillId] || [];
+      const next = current.includes(stepId)
+        ? current.filter((id) => id !== stepId)
+        : [...current, stepId];
+      persistSkillProgress(skillId, next);
+      return { ...prev, [skillId]: next };
     });
   };
 
   const handleResetSkill = (skillId: string) => {
-    setCompletedStepsMap((prev) => {
-      const skill = osceSkills.find((s) => s.id === skillId);
-      const count = skill ? skill.steps.length : 5;
-      const resetSteps = new Array(count).fill(false);
-      persistSkillProgress(skillId, resetSteps);
-      return { ...prev, [skillId]: resetSteps };
+    setProgress((prev) => {
+      persistSkillProgress(skillId, []);
+      return { ...prev, [skillId]: [] };
     });
   };
 
@@ -276,7 +283,7 @@ function AppShell() {
         {activeTab === 'skills' && (
           <ErrorBoundary sectionName="مهارات OSCE">
             <OsceSkillsSection
-              completedStepsMap={completedStepsMap}
+              progress={progress}
               onToggleStep={handleToggleStep}
               onResetSkill={handleResetSkill}
             />
