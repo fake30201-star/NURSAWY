@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { OSCE_SKILLS } from '../data/clinicalData';
+import { useOsceSkills } from '../context/OsceSkillsContext';
 import { Video, CheckCircle2, RotateCcw, Sparkles, Loader2, Award, Lightbulb, ChevronRight, ChevronLeft } from 'lucide-react';
 import { askPuterAI } from '../lib/puterAi';
 
@@ -39,19 +39,30 @@ export const OsceSkillsSection: React.FC<OsceSkillsSectionProps> = ({
   onToggleStep,
   onResetSkill,
 }) => {
-  const [selectedSkillId, setSelectedSkillId] = useState<string>(OSCE_SKILLS[0].id);
+  const { skills } = useOsceSkills();
+  const [selectedSkillId, setSelectedSkillId] = useState<string>('');
   const [aiAdvice, setAiAdvice] = useState<string | null>(null);
   const [evalLoading, setEvalLoading] = useState(false);
   // بيتحكم في حركة الانتقال بين المهارات (إحساس سكرول/كاروسيل بدل القفز المفاجئ)
   const [slideState, setSlideState] = useState<'idle' | 'out-right' | 'out-left' | 'in-right' | 'in-left'>('idle');
 
-  const activeSkill = OSCE_SKILLS.find((s) => s.id === selectedSkillId) || OSCE_SKILLS[0];
+  const activeSkill = skills.find((s) => s.id === selectedSkillId) || skills[0];
+
+  // لسه المهارات بتتحمّل: منعرضش شاشة فاضية ولا بنكسر الصفحة
+  if (!activeSkill) {
+    return (
+      <div className="dir-rtl flex items-center justify-center py-24 text-slate-400">
+        <Loader2 className="w-6 h-6 animate-spin ml-2" /> جارِ تحميل المهارات...
+      </div>
+    );
+  }
+
   const skillStepsState = completedStepsMap[activeSkill.id] || new Array(activeSkill.steps.length).fill(false);
   const embedUrl = toEmbedUrl(activeSkill.videoUrl);
 
-  const activeIndex = OSCE_SKILLS.findIndex((s) => s.id === activeSkill.id);
-  const prevSkill = OSCE_SKILLS[(activeIndex - 1 + OSCE_SKILLS.length) % OSCE_SKILLS.length];
-  const nextSkill = OSCE_SKILLS[(activeIndex + 1) % OSCE_SKILLS.length];
+  const activeIndex = skills.findIndex((s) => s.id === activeSkill.id);
+  const prevSkill = skills[(activeIndex - 1 + skills.length) % skills.length];
+  const nextSkill = skills[(activeIndex + 1) % skills.length];
 
   const completedCount = skillStepsState.filter(Boolean).length;
   const totalSteps = activeSkill.steps.length;
@@ -132,7 +143,7 @@ export const OsceSkillsSection: React.FC<OsceSkillsSectionProps> = ({
         </button>
 
         <span className="text-xs font-bold text-slate-400">
-          {activeIndex + 1} / {OSCE_SKILLS.length}
+          {activeIndex + 1} / {skills.length}
         </span>
 
         <button
@@ -156,7 +167,7 @@ export const OsceSkillsSection: React.FC<OsceSkillsSectionProps> = ({
                   لم تتم إضافة رابط الفيديو بعد
                 </p>
                 <p className="text-slate-600 text-[11px]">
-                  ألصق رابط يوتيوب عادي (Share) في videoUrl الخاص بـ "{activeSkill.id}" داخل clinicalData.ts
+                  الأدمن يقدر يضيف رابط يوتيوب عادي (Share) للمهارة "{activeSkill.id}" من لوحة التحكم
                 </p>
               </div>
             ) : (

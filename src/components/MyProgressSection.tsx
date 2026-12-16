@@ -2,10 +2,11 @@ import { AlertTriangle, Award, Calendar, CheckCircle2, Loader2, Sparkles, Star, 
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { useAuth } from '../context/AuthContext';
-import { OSCE_SKILLS } from '../data/clinicalData';
+import { useOsceSkills } from '../context/OsceSkillsContext';
 
 export const MyProgressSection: React.FC = () => {
   const { user, fullName, email, isSubscribed, deleteAccount } = useAuth();
+  const { skills } = useOsceSkills();
   const [skillProgress, setSkillProgress] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -37,7 +38,7 @@ export const MyProgressSection: React.FC = () => {
       if (data) {
         for (const row of data) {
           const steps = row.completed_steps as boolean[];
-          const skill = OSCE_SKILLS.find((s) => s.id === row.skill_id);
+          const skill = skills.find((s) => s.id === row.skill_id);
           const total = skill ? skill.steps.length : steps.length;
           const done = steps.filter(Boolean).length;
           map[row.skill_id] = total > 0 ? Math.round((done / total) * 100) : 0;
@@ -49,13 +50,13 @@ export const MyProgressSection: React.FC = () => {
   }, [user]);
 
   const overallPercent =
-    OSCE_SKILLS.length > 0
+    skills.length > 0
       ? Math.round(
-          OSCE_SKILLS.reduce((sum, s) => sum + (skillProgress[s.id] || 0), 0) / OSCE_SKILLS.length
+          skills.reduce((sum, s) => sum + (skillProgress[s.id] || 0), 0) / skills.length
         )
       : 0;
 
-  const completedSkillsCount = OSCE_SKILLS.filter((s) => (skillProgress[s.id] || 0) === 100).length;
+  const completedSkillsCount = skills.filter((s) => (skillProgress[s.id] || 0) === 100).length;
   const joinDate = user?.created_at ? new Date(user.created_at).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }) : '—';
 
   if (loading) {
@@ -104,14 +105,14 @@ export const MyProgressSection: React.FC = () => {
         <div className="bg-slate-900 border border-purple-500/20 rounded-2xl p-5 flex items-center gap-3">
           <Award className="w-7 h-7 text-emerald-400" />
           <div>
-            <p className="text-xl font-extrabold text-white">{completedSkillsCount} / {OSCE_SKILLS.length}</p>
+            <p className="text-xl font-extrabold text-white">{completedSkillsCount} / {skills.length}</p>
             <p className="text-[11px] text-slate-400">مهارات مكتملة 100%</p>
           </div>
         </div>
         <div className="bg-slate-900 border border-purple-500/20 rounded-2xl p-5 flex items-center gap-3 col-span-2 sm:col-span-1">
           <Sparkles className="w-7 h-7 text-purple-400" />
           <div>
-            <p className="text-xl font-extrabold text-white">{OSCE_SKILLS.length}</p>
+            <p className="text-xl font-extrabold text-white">{skills.length}</p>
             <p className="text-[11px] text-slate-400">إجمالي المهارات المتاحة</p>
           </div>
         </div>
@@ -123,7 +124,7 @@ export const MyProgressSection: React.FC = () => {
           <h3 className="font-bold text-white text-sm">تقدمك في كل مهارة</h3>
         </div>
         <div className="divide-y divide-purple-500/5">
-          {OSCE_SKILLS.map((skill) => {
+          {skills.map((skill) => {
             const percent = skillProgress[skill.id] || 0;
             const isComplete = percent === 100;
             return (

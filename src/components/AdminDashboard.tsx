@@ -1,6 +1,8 @@
-import { Crown, FileText, Loader2, Mail, MailOpen, Megaphone, Plus, RotateCcw, Shield, ShieldOff, Star, StarOff, Trash2, Users } from 'lucide-react';
+import { CheckCircle2, Crown, ExternalLink, FileText, Loader2, Mail, MailOpen, Megaphone, Plus, RotateCcw, Save, Shield, ShieldOff, Star, StarOff, Trash2, Users, Video } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
+import { isValidVideoUrl, useOsceSkills } from '../context/OsceSkillsContext';
+import { OSCE_SKILLS as BUNDLED_SKILLS } from '../data/clinicalData';
 
 interface ProfileRow {
   id: string;
@@ -36,12 +38,95 @@ interface ContactMessageRow {
 }
 
 export const AdminDashboard: React.FC = () => {
+  const { skills: osceSkills, source: osceSource, reload: reloadOsceSkills } = useOsceSkills();
   const [users, setUsers] = useState<ProfileRow[]>([]);
   const [content, setContent] = useState<ContentRow[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementRow[]>([]);
   const [messages, setMessages] = useState<ContactMessageRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  // تعديل رابط فيديو أي مهارة OSCE — التغيير بيتحفظ في جدول osce_skills على Supabase
+  const [videoEdits, setVideoEdits] = useState<Record<string, string>>({});
+  const [savingSkillId, setSavingSkillId] = useState<string | null>(null);
+  const [savedSkillId, setSavedSkillId] = useState<string | null>(null);
+  const [badUrlSkillId, setBadUrlSkillId] = useState<string | null>(null);
+
+  // زرار "كمّل المهارات الناقصة": بيضيف المهارات اللي مش موجودة في الجدول من النسخة
+  // المدمجة في الكود، ومايلمسش أي مهارة موجودة أصلًا (يعني تعديلاته آمنة).
+  const [fillingSkills, setFillingSkills] = useState(false);
+  const [fillResult, setFillResult] = useState<string | null>(null);
+
+  const fillMissingSkills = async () => {
+    setFillingSkills(true);
+    setFillResult(null);
+    const { data: existingRows, error: readError } = await supabase.from('osce_skills').select('id');
+    if (readError) {
+      alert('حصل خطأ أثناء قراءة المهارات: ' + readError.message);
+      setFillingSkills(false);
+      return;
+    }
+    const existingIds = new Set(((existingRows as { id: string }[]) || []).map((row) => row.id));
+    const missing = BUNDLED_SKILLS.map((skill, index) => ({ skill, index })).filter(
+      ({ skill }) => !existingIds.has(skill.id)
+    );
+
+    if (missing.length === 0) {
+      setFillResult('كل المهارات موجودة بالفعل — مفيش حاجة اتضافت.');
+      setFillingSkills(false);
+      return;
+    }
+
+    const rows = missing.map(({ skill, index }) => ({
+      id: skill.id,
+      sort_order: index + 1,
+      title: skill.title,
+      category: skill.category,
+      video_url: skill.videoUrl,
+      description: skill.description,
+      steps: skill.steps,
+      is_active: true,
+    }));
+
+    const { error } = await supabase.from('osce_skills').insert(rows);
+    if (error) {
+      alert('حصل خطأ أثناء الإضافة: ' + error.message);
+    } else {
+      setFillResult(`اتضافت ${rows.length} مهارة من أصل ${BUNDLED_SKILLS.length}.`);
+      await reloadOsceSkills();
+    }
+    setFillingSkills(false);
+  };
+
+  const videoValue = (skillId: string, current: string) =>
+    videoEdits[skillId] !== undefined ? videoEdits[skillId] : current;
+
+  const saveSkillVideo = async (skillId: string, current: string) => {
+    const url = videoValue(skillId, current).trim();
+    if (!isValidVideoUrl(url)) {
+      setBadUrlSkillId(skillId);
+      return;
+    }
+    setBadUrlSkillId(null);
+    setSavingSkillId(skillId);
+    const { error } = await supabase
+      .from('osce_skills')
+      .update({ video_url: url, updated_at: new Date().toISOString() })
+      .eq('id', skillId);
+    if (error) {
+      alert('حصل خطأ أثناء الحفظ: ' + error.message);
+    } else {
+      setVideoEdits((prev) => {
+        const next = { ...prev };
+        delete next[skillId];
+        return next;
+      });
+      setSavedSkillId(skillId);
+      await reloadOsceSkills();
+      setTimeout(() => setSavedSkillId((id) => (id === skillId ? null : id)), 3000);
+    }
+    setSavingSkillId(null);
+  };
 
   // New announcement form
   const [newTitle, setNewTitle] = useState('');
@@ -187,6 +272,100 @@ export const AdminDashboard: React.FC = () => {
             <p className="text-2xl font-extrabold text-white">{unreadMessagesCount}</p>
             <p className="text-xs text-slate-400">رسائل غير مقروءة</p>
           </div>
+        </div>
+      </div>
+
+      {/* OSCE skill videos */}
+      <div className="bg-slate-900 border border-purple-500/20 rounded-2xl overflow-hidden">
+        <div className="p-4 border-b border-purple-500/10 flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Video className="w-4 h-4 text-emerald-400" />
+            <h3 className="font-bold text-white text-sm">فيديوهات مهارات OSCE</h3>
+          </div>
+          <button
+            onClick={fillMissingSkills}
+            disabled={fillingSkills}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer disabled:opacity-50"
+            title="بيضيف أي مهارة ناقصة من النسخة المدمجة، ومايعدّلش أي مهارة موجودة"
+          >
+            {fillingSkills ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+            كمّل المهارات الناقصة
+          </button>
+        </div>
+
+        {fillResult && (
+          <p className="mx-4 mt-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200 font-bold">
+            {fillResult}
+          </p>
+        )}
+
+        {osceSource === 'bundled' && (
+          <div className="m-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200 leading-relaxed">
+            المهارات دلوقتي جاية من النسخة المدمجة في الكود، يعني التعديل مش هيتحفظ. شغّل الـSQL
+            المختصر (الجدول والصلاحيات بس) في Supabase مرة واحدة، وبعدها دوس
+            <span className="font-bold"> كمّل المهارات الناقصة </span>
+            عشان الجدول يتملى بالـ14 مهارة — من غير أي لصق طويل.
+          </div>
+        )}
+
+        <div className="divide-y divide-purple-500/5">
+          {osceSkills.map((skill) => {
+            const value = videoValue(skill.id, skill.videoUrl);
+            const isSaving = savingSkillId === skill.id;
+            const isSaved = savedSkillId === skill.id;
+            const dirty = value.trim() !== skill.videoUrl.trim();
+            const badUrl = badUrlSkillId === skill.id;
+            return (
+              <div key={skill.id} className="p-4 space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-bold text-slate-200 truncate">{skill.title}</p>
+                  <span className="shrink-0 text-[11px] text-slate-500">
+                    {skill.steps.length} خطوة · {skill.id}
+                  </span>
+                </div>
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <input
+                    type="url"
+                    dir="ltr"
+                    value={value}
+                    onChange={(e) => setVideoEdits((prev) => ({ ...prev, [skill.id]: e.target.value }))}
+                    placeholder="https://youtu.be/..."
+                    className={`flex-1 rounded-xl bg-slate-950 border text-slate-100 py-2 px-3 text-xs focus:outline-none ${
+                      badUrl ? 'border-red-500/60 focus:border-red-500' : 'border-purple-500/20 focus:border-purple-500/60'
+                    }`}
+                  />
+                  <button
+                    onClick={() => saveSkillVideo(skill.id, skill.videoUrl)}
+                    disabled={isSaving || !dirty}
+                    className="shrink-0 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-600 text-white text-xs font-bold cursor-pointer disabled:opacity-40"
+                  >
+                    {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                    حفظ
+                  </button>
+                  {value.trim() && (
+                    <a
+                      href={value.trim()}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="shrink-0 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold hover:bg-slate-700"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" /> فتح
+                    </a>
+                  )}
+                  {isSaved && (
+                    <span className="shrink-0 flex items-center gap-1 text-emerald-400 text-xs font-bold">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> اتحفظ
+                    </span>
+                  )}
+                </div>
+                {badUrl && (
+                  <p className="text-[11px] text-red-400 font-bold">
+                    الرابط ده مش رابط يوتيوب — الزق رابط Share عادي زي https://youtu.be/xxxxxxx (أو سيب الخانة فاضية لمسح الفيديو)
+                  </p>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
 
