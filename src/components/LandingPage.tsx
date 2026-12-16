@@ -13,6 +13,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { CONTENT_SECTIONS, SECTIONS_COUNT, fallbackCard } from '../data/siteSections';
+import { HeroShowcase, type HeroShot } from './HeroShowcase';
 
 // صفحة الهبوط العامة: اللي بيشوفها الزائر قبل ما يسجل دخول.
 // بتعرّف بالمنصة، بتعرض صور حقيقية من الموقع، وبتودّي على فورم تسجيل الدخول نفسه (مش بتستبدله).
@@ -37,6 +38,15 @@ const GALLERY_SHOTS = CONTENT_SECTIONS.filter(
 }));
 
 const PHARMACY_SHOT = CONTENT_SECTIONS.find((section) => section.id === 'pharmacy')?.card?.screenshot;
+
+// صور الهيرو: صورة الحاسبة الأول (زي ما هي من غير أي تغيير)، وبعدها شاشات الأقسام
+const HERO_SHOTS: HeroShot[] = [
+  { src: HERO_SHOT, alt: 'حاسبة معدل التقطير داخل منصة Nursawy' },
+  ...GALLERY_SHOTS.map((shot) => ({
+    src: shot.src,
+    alt: `${shot.alt} داخل منصة Nursawy`,
+  })),
+];
 
 const STEPS = [
   {
@@ -196,7 +206,7 @@ export const LandingPage: React.FC = () => {
           <div className="relative">
             <div className="absolute -inset-6 bg-gradient-to-tr from-purple-600/20 via-transparent to-cyan-500/20 blur-2xl rounded-[32px]" />
             <div className="relative rounded-2xl overflow-hidden border border-purple-500/30 shadow-2xl shadow-purple-950/50">
-              <img src={HERO_SHOT} alt="حاسبة معدل التقطير داخل منصة Nursawy" className="w-full h-auto block" />
+              <HeroShowcase shots={HERO_SHOTS} />
             </div>
           </div>
         </div>
