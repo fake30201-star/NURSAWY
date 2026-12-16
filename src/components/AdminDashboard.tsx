@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { useOsceSkills } from '../context/OsceSkillsContext';
 import { NewOsceSkillForm, OsceSkillEditor } from './OsceSkillEditor';
+import { PdfImportPanel } from './PdfImportPanel';
 import { OSCE_SKILLS as BUNDLED_SKILLS } from '../data/clinicalData';
 
 interface ProfileRow {
@@ -274,6 +275,7 @@ export const AdminDashboard: React.FC = () => {
         )}
 
         <div>
+          <PdfImportPanel />
           {osceSkills.map((skill) => (
             <OsceSkillEditor key={skill.id} skill={skill} />
           ))}
