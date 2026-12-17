@@ -20,9 +20,10 @@ import { HeroShowcase, type HeroShot } from './HeroShowcase';
 
 const OVERVIEW_SHOT = '/landing/overview.webp';
 
-// رابط تحميل تطبيق الأندرويد المباشر (ملف الـAPK منشور في GitHub Releases)
+// رابط تحميل تطبيق الأندرويد: "latest release" عشان أي نسخة جديدة تتنشر تاخد مكانها
+// من غير ما نلمس الكود. المهم إن ملف الـAPK في كل إصدار يتسمى nursawy.apk.
 const APP_APK_URL =
-  'https://github.com/fake30201-star/NURSAWY/releases/download/v1.0.1/nursawy-1.0.1.apk';
+  'https://github.com/fake30201-star/NURSAWY/releases/latest/download/nursawy.apk';
 
 // الكروت وعدد الأقسام وصور الشاشات كلها بتتقرأ من src/data/siteSections.ts
 const FEATURE_CARDS = CONTENT_SECTIONS.map((section) => ({
