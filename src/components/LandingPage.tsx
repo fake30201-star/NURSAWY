@@ -20,6 +20,10 @@ import { HeroShowcase, type HeroShot } from './HeroShowcase';
 
 const OVERVIEW_SHOT = '/landing/overview.webp';
 
+// رابط تحميل تطبيق الأندرويد المباشر (ملف الـAPK منشور في GitHub Releases)
+const APP_APK_URL =
+  'https://github.com/fake30201-star/NURSAWY/releases/download/v1.0.1/nursawy-1.0.1.apk';
+
 // الكروت وعدد الأقسام وصور الشاشات كلها بتتقرأ من src/data/siteSections.ts
 const FEATURE_CARDS = CONTENT_SECTIONS.map((section) => ({
   id: section.id,
@@ -140,13 +144,24 @@ export const LandingPage: React.FC = () => {
             <a href="#faq" className="hover:text-cyan-300 transition-colors">أسئلة شائعة</a>
           </nav>
 
-          <a
-            href="#login"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 text-white text-xs font-bold shadow-lg shadow-purple-600/30 hover:scale-105 transition-all"
-          >
-            تسجيل الدخول
-            <ArrowLeft className="w-3.5 h-3.5" />
-          </a>
+          <div className="flex items-center gap-2 shrink-0">
+            <a
+              href={APP_APK_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 border border-purple-500/30 text-slate-200 text-xs font-bold hover:border-cyan-400/50 hover:text-cyan-300 transition-all"
+            >
+              <Smartphone className="w-3.5 h-3.5 text-cyan-400" />
+              حمّل التطبيق
+            </a>
+            <a
+              href="#login"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 text-white text-xs font-bold shadow-lg shadow-purple-600/30 hover:scale-105 transition-all"
+            >
+              تسجيل الدخول
+              <ArrowLeft className="w-3.5 h-3.5" />
+            </a>
+          </div>
         </div>
       </div>
 
@@ -185,7 +200,20 @@ export const LandingPage: React.FC = () => {
               >
                 شوف المميزات
               </a>
+              <a
+                href={APP_APK_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex w-full sm:w-auto items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-slate-900 border border-cyan-500/30 text-slate-200 font-bold text-sm hover:border-cyan-400/60 hover:text-cyan-300 transition-all"
+              >
+                <Smartphone className="w-4 h-4 text-cyan-400" />
+                حمّل التطبيق
+              </a>
             </div>
+
+            <p className="text-[11px] sm:text-xs text-slate-400">
+              تطبيق Nursawy متاح لأندرويد — نزّله من هنا وسطّبه على الموبايل.
+            </p>
 
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-[11px] sm:text-xs text-slate-400">
               <span className="inline-flex items-center gap-1.5">
