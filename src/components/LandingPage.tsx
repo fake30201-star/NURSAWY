@@ -22,8 +22,7 @@ const OVERVIEW_SHOT = '/landing/overview.webp';
 
 // رابط تحميل تطبيق الأندرويد: "latest release" عشان أي نسخة جديدة تتنشر تاخد مكانها
 // من غير ما نلمس الكود. المهم إن ملف الـAPK في كل إصدار يتسمى nursawy.apk.
-const APP_APK_URL =
-  'https://github.com/fake30201-star/NURSAWY/releases/latest/download/nursawy.apk';
+const APP_DOWNLOAD_PAGE_URL = '/app';
 
 // الكروت وعدد الأقسام وصور الشاشات كلها بتتقرأ من src/data/siteSections.ts
 const FEATURE_CARDS = CONTENT_SECTIONS.map((section) => ({
@@ -147,9 +146,7 @@ export const LandingPage: React.FC = () => {
 
           <div className="flex items-center gap-2 shrink-0">
             <a
-              href={APP_APK_URL}
-              target="_blank"
-              rel="noopener noreferrer"
+              href={APP_DOWNLOAD_PAGE_URL}
               className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 border border-purple-500/30 text-slate-200 text-xs font-bold hover:border-cyan-400/50 hover:text-cyan-300 transition-all"
             >
               <Smartphone className="w-3.5 h-3.5 text-cyan-400" />
@@ -202,9 +199,7 @@ export const LandingPage: React.FC = () => {
                 شوف المميزات
               </a>
               <a
-                href={APP_APK_URL}
-                target="_blank"
-                rel="noopener noreferrer"
+                href={APP_DOWNLOAD_PAGE_URL}
                 className="inline-flex w-full sm:w-auto items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-slate-900 border border-cyan-500/30 text-slate-200 font-bold text-sm hover:border-cyan-400/60 hover:text-cyan-300 transition-all"
               >
                 <Smartphone className="w-4 h-4 text-cyan-400" />
