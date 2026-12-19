@@ -405,6 +405,8 @@ export const LandingPage: React.FC = () => {
             <a href="#features" className="hover:text-cyan-300">المميزات</a>
             <a href="#faq" className="hover:text-cyan-300">أسئلة شائعة</a>
             <a href="#login" className="hover:text-cyan-300">تسجيل الدخول</a>
+            <a href="/privacy" className="hover:text-cyan-300">سياسة الخصوصية</a>
+            <a href="/disclaimer" className="hover:text-cyan-300">إخلاء المسؤولية</a>
           </div>
         </div>
       </footer>

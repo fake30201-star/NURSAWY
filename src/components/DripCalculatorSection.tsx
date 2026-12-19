@@ -175,6 +175,11 @@ ${drugName.trim() ? `اسم الدواء أو المحلول: ${drugName.trim()}
             <p className="text-xs text-slate-400 leading-relaxed">
               لإعطاء حجم {volume} مل خلال {hours} ساعة باستخدام معامل {dropFactor} قطرة/مل، يتم ضبط الجهاز على {rateGttMin} قطرة/دقيقة.
             </p>
+
+            <p className="text-xs text-slate-500 leading-relaxed">
+              الناتج ده حساب على الأرقام اللي فوق، ومسؤوليته عليك تراجعها مع بروتوكول قسمك قبل التنفيذ.{' '}
+              <a href="/disclaimer" className="text-cyan-400 hover:underline">إخلاء المسؤولية الطبي</a>
+            </p>
           </div>
 
           {/* AI Safety Output Box */}
