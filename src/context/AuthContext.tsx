@@ -122,14 +122,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      if (data.session?.user) {
-        loadProfile(data.session.user);
-        verifySession(data.session.user.id);
+    // لو التحقق من الجلسة اتعلق (شبكة بطيئة، أو تاب تاني ماسك قفل الجلسة جوه المتصفح)،
+    // منسيبش الشاشة معلقة للأبد: بعد ٨ ثواني بنفتح الموقع، ولو الجلسة وصلت بعدها بنحدثها عادي.
+    let sessionSettled = false;
+    const sessionTimeoutId = window.setTimeout(() => {
+      if (sessionSettled) return;
+      console.warn('التحقق من الجلسة اتأخر أكتر من ٨ ثواني — فتحنا الموقع من غير انتظار.');
+      setLoading(false);
+    }, 8000);
+
+    const applySession = (nextSession: Session | null) => {
+      sessionSettled = true;
+      window.clearTimeout(sessionTimeoutId);
+      setSession(nextSession);
+      if (nextSession?.user) {
+        loadProfile(nextSession.user);
+        verifySession(nextSession.user.id);
       }
       setLoading(false);
-    });
+    };
+
+    supabase.auth.getSession()
+      .then(({ data }) => applySession(data.session ?? null))
+      .catch((err) => {
+        console.error('تعذر قراءة جلسة الدخول:', err);
+        applySession(null);
+      });
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, newSession) => {
       setSession(newSession);
@@ -151,6 +169,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
+      window.clearTimeout(sessionTimeoutId);
       listener.subscription.unsubscribe();
       document.removeEventListener('visibilitychange', handleVisibility);
     };
