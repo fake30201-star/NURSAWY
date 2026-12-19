@@ -377,6 +377,11 @@ function AppShell() {
             />
           </div>
         </div>
+        <div className="max-w-7xl mx-auto px-4 mt-3 flex items-center justify-center gap-4">
+          <a href="/privacy" className="hover:text-cyan-300">سياسة الخصوصية</a>
+          <span aria-hidden="true">·</span>
+          <a href="/disclaimer" className="hover:text-cyan-300">إخلاء المسؤولية الطبي</a>
+        </div>
       </footer>
 
     </div>

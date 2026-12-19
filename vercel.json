@@ -48,6 +48,14 @@
       "destination": "/pharmacy.html"
     },
     {
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
+      "source": "/disclaimer",
+      "destination": "/disclaimer.html"
+    },
+    {
       "source": "/:path((?!assets/).*)",
       "destination": "/index.html"
     }

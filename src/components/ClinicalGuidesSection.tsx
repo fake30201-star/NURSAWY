@@ -496,6 +496,10 @@ export const ClinicalGuidesSection: React.FC = () => {
           <div>
             <h2 className="text-xl sm:text-2xl font-black text-white">الأدلة والأدوات السريرية المتقدمة</h2>
             <p className="text-xs sm:text-sm text-slate-400">مراجع سريعة عند السرير: التفاعلات الدوائية، التحاليل، التجهيز للفحوصات، العزل، والتسمم.</p>
+            <p className="text-[11px] sm:text-xs text-amber-300/80 mt-1">
+              للمراجعة السريعة، والمرجع هو بروتوكول قسمك والمرجع الدوائي المعتمد.{' '}
+              <a href="/disclaimer" className="underline hover:text-amber-200">إخلاء المسؤولية الطبي</a>
+            </p>
           </div>
         </div>
       </div>
