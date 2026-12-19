@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#020617" />
+
+    <title>حاسبة معدل التقطير — القطرات في الدقيقة | Nursawy</title>
+    <meta name="description" content="احسب معدل التقطير (gtt/min) والمللي في الساعة من حجم المحلول والزمن ومعامل التقطير، مع فحص أمان بالذكاء الاصطناعي. أداة مجانية من Nursawy." />
+    <link rel="canonical" href="https://nursawylogin.vercel.app/drip-calculator" />
+
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="https://nursawylogin.vercel.app/drip-calculator" />
+    <meta property="og:site_name" content="Nursawy" />
+    <meta property="og:title" content="حاسبة معدل التقطير — القطرات في الدقيقة | Nursawy" />
+    <meta property="og:description" content="احسب معدل التقطير (gtt/min) والمللي في الساعة من حجم المحلول والزمن ومعامل التقطير، مع فحص أمان بالذكاء الاصطناعي. أداة مجانية من Nursawy." />
+    <meta property="og:image" content="https://nursawylogin.vercel.app/landing/drip.webp" />
+    <meta property="og:image:alt" content="حاسبة معدل التقطير (Drip Rate)" />
+    <meta property="og:locale" content="ar_AR" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="حاسبة معدل التقطير — القطرات في الدقيقة | Nursawy" />
+    <meta name="twitter:description" content="احسب معدل التقطير (gtt/min) والمللي في الساعة من حجم المحلول والزمن ومعامل التقطير، مع فحص أمان بالذكاء الاصطناعي. أداة مجانية من Nursawy." />
+    <meta name="twitter:image" content="https://nursawylogin.vercel.app/landing/drip.webp" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/seo.css" />
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "حاسبة معدل التقطير — القطرات في الدقيقة | Nursawy", "url": "https://nursawylogin.vercel.app/drip-calculator", "inLanguage": "ar", "isPartOf": {"@type": "WebSite", "name": "Nursawy", "url": "https://nursawylogin.vercel.app/"}, "description": "احسب معدل التقطير (gtt/min) والمللي في الساعة من حجم المحلول والزمن ومعامل التقطير، مع فحص أمان بالذكاء الاصطناعي. أداة مجانية من Nursawy."}</script>
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "الرئيسية", "item": "https://nursawylogin.vercel.app/"}, {"@type": "ListItem", "position": 2, "name": "حاسبة معدل التقطير", "item": "https://nursawylogin.vercel.app/drip-calculator"}]}</script>
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "إيه الفرق بين Macro Drip و Micro Drip؟", "acceptedAnswer": {"@type": "Answer", "text": "الـ Macro معامله 20 قطرة لكل مللي وبيتستخدم غالباً مع البالغين، والـ Micro معامله 60 قطرة لكل مللي وبيستخدم في الأطفال والجرعات الصغيرة عشان يدي دقة أعلى. الجهاز اللي في إيدك هو اللي بيحدد المعامل، مش نوع المحلول."}}, {"@type": "Question", "name": "الحاسبة بتغنيني عن مضخة المحاليل؟", "acceptedAnswer": {"@type": "Answer", "text": "لأ. المضخة بتظبط على المللي في الساعة وبتدي دقة أعلى، والحاسبة للتنقيط بالجاذبية (Gravity Infusion) وللتأكد السريع من رقم المعدل. البروتوكول المعتمد في مكان عملك هو الحكم في الحالتين."}}, {"@type": "Question", "name": "ليه الناتج بيتقرب لرقم صحيح؟", "acceptedAnswer": {"@type": "Answer", "text": "لأن القطرة مش بتتقسم. الحاسبة بتقرب الناتج لأقرب رقم صحيح، وده اللي بتعمله في الحساب اليدوي كمان، بس من غير ما توقف وتفكر في التقريب."}}, {"@type": "Question", "name": "الناتج بيختلف لو الجهاز اتغير؟", "acceptedAnswer": {"@type": "Answer", "text": "أيوه، وده أشهر غلط. نفس المحلول ونفس المدة بيدوا رقم مختلف لو المعامل مختلف، فاختار الجهاز الصح قبل ما تقرا النتيجة."}}]}</script>
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Nursawy، الصفحة الرئيسية">
+          <img src="/icon-192.png" width="42" height="42" alt="" />
+          <span>Nursawy</span>
+        </a>
+        <a class="home-link" href="/">افتح المنصة</a>
+      </header>
+
+      <nav class="crumbs" aria-label="مسار التصفح">
+        <a href="/">الرئيسية</a> <span aria-hidden="true">›</span> <span>حاسبة معدل التقطير</span>
+      </nav>
+
+      <main class="card">
+        <p class="eyebrow">قسم حاسبة المحاليل</p>
+        <h1>حاسبة معدل التقطير (Drip Rate)</h1>
+        <p class="lead">معدل التقطير هو عدد القطرات في الدقيقة اللي المحلول بينزل بيها من كيس المحاليل للوريد. الحاسبة بتاخد حجم المحلول والزمن ومعامل التقطير، وتطلعلك المعدل بالقطرة في الدقيقة وبالمللي في الساعة، من غير حساب يدوي ولا تقريب غلط.</p>
+
+        <div class="cta-row">
+          <a class="btn" href="/">افتح الأداة مجانًا</a>
+          <span class="note">مجاني دلوقتي · يشتغل من الموبايل · عربي بالكامل</span>
+        </div>
+
+        <figure class="shot">
+          <img src="/landing/drip.webp" width="1400" height="624" loading="lazy" decoding="async" alt="شاشة حاسبة معدل التقطير داخل منصة Nursawy" />
+          <figcaption>الحاسبة زي ما بتظهر جوه المنصة على الموبايل</figcaption>
+        </figure>
+
+        <section aria-labelledby="what">
+          <h2 id="what">إيه اللي هتلاقيه</h2>
+          <div class="grid">
+            <article class="tile"><h3>حساب بالقطرة والمللي</h3><p>تدخل حجم المحلول والمدة، فتطلعلك النتيجة مرتين: قطرة في الدقيقة (gtt/min) ومللي في الساعة (mL/hr).</p></article>
+            <article class="tile"><h3>أربع أجهزة تقطير</h3><p>Macro للبالغين، Micro للأطفال، جهاز نقل الدم، والجهاز السريع. تختار الجهاز اللي في إيدك والناتج بيتحسب على معامله.</p></article>
+            <article class="tile"><h3>فحص أمان بالذكاء الاصطناعي</h3><p>لو كتبت اسم الدوا المضاف للمحلول، تقدر تطلب قراءة سريعة لإرشادات المراقبة والآثار الجانبية قبل ما تبدأ.</p></article>
+            <article class="tile"><h3>شغال من الموبايل</h3><p>الحاسبة مظبوطة على شاشة الموبايل، وبتفتح في ثانية وسط الشيفت من غير ما تحسب في ورقة.</p></article>
+          </div>
+        </section>
+
+        <section aria-labelledby="how">
+          <h2 id="how">إزاي تستخدمه</h2>
+          <ol class="steps">
+            <li>اكتب حجم المحلول بالمللي (mL) زي اللي مكتوب على الكيس.</li>
+            <li>اكتب المدة بالساعات اللي المفروض المحلول يخلص فيها.</li>
+            <li>اختار معامل التقطير من القايمة حسب الجهاز اللي هتوصّل بيه: 20 للبالغين، 60 للأطفال، 15 لنقل الدم، أو 10 للجهاز السريع.</li>
+            <li>اقرا النتيجة: القطرات في الدقيقة والمللي في الساعة. لو حابب، اكتب اسم الدوا واطلب فحص الأمان.</li>
+          </ol>
+        </section>
+
+        <section aria-labelledby="faq" class="faq">
+          <h2 id="faq">أسئلة متكررة</h2>
+          <details><summary>إيه الفرق بين Macro Drip و Micro Drip؟</summary><p>الـ Macro معامله 20 قطرة لكل مللي وبيتستخدم غالباً مع البالغين، والـ Micro معامله 60 قطرة لكل مللي وبيستخدم في الأطفال والجرعات الصغيرة عشان يدي دقة أعلى. الجهاز اللي في إيدك هو اللي بيحدد المعامل، مش نوع المحلول.</p></details>
+          <details><summary>الحاسبة بتغنيني عن مضخة المحاليل؟</summary><p>لأ. المضخة بتظبط على المللي في الساعة وبتدي دقة أعلى، والحاسبة للتنقيط بالجاذبية (Gravity Infusion) وللتأكد السريع من رقم المعدل. البروتوكول المعتمد في مكان عملك هو الحكم في الحالتين.</p></details>
+          <details><summary>ليه الناتج بيتقرب لرقم صحيح؟</summary><p>لأن القطرة مش بتتقسم. الحاسبة بتقرب الناتج لأقرب رقم صحيح، وده اللي بتعمله في الحساب اليدوي كمان، بس من غير ما توقف وتفكر في التقريب.</p></details>
+          <details><summary>الناتج بيختلف لو الجهاز اتغير؟</summary><p>أيوه، وده أشهر غلط. نفس المحلول ونفس المدة بيدوا رقم مختلف لو المعامل مختلف، فاختار الجهاز الصح قبل ما تقرا النتيجة.</p></details>
+        </section>
+      </main>
+
+      <nav class="related" aria-labelledby="rel">
+        <h2 id="rel">أقسام تانية في Nursawy</h2>
+        <ul>
+          <li><a href="/drug-interactions">تفاعلات الأدوية</a></li>
+          <li><a href="/osce-skills">مهارات OSCE</a></li>
+          <li><a href="/sbar-handover">تسليم المناوبات SBAR</a></li>
+          <li><a href="/emergency-protocols">الطوارئ وكود بلو</a></li>
+          <li><a href="/clinical-guides">الأدلة السريرية</a></li>
+          <li><a href="/ai-dictionary">القاموس الإكلينيكي</a></li>
+          <li><a href="/lecture-explainer">اشرح لي المحاضرة</a></li>
+          <li><a href="/pharmacy">اطلب من الصيدلية</a></li>
+        </ul>
+      </nav>
+
+      <footer class="footer">
+        © 2026 Nursawy — منصة التمريض الإكلينيكي بالذكاء الاصطناعي<br />
+        المحتوى هنا تعليمي وللمراجعة السريعة، ومش بديل عن قرار الطبيب أو الصيدلي أو البروتوكول المعتمد في مكان العمل.<br />
+        <a href="/">الصفحة الرئيسية</a>
+      </footer>
+    </div>
+  </body>
+</html>

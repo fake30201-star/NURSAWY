@@ -3,25 +3,88 @@
   "outputDirectory": "dist",
   "framework": "vite",
   "rewrites": [
-    { "source": "/app", "destination": "/app.html" },
-    { "source": "/app/", "destination": "/app.html" },
-    { "source": "/:path((?!assets/).*)", "destination": "/index.html" }
+    {
+      "source": "/app",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/app/",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/drip-calculator",
+      "destination": "/drip-calculator.html"
+    },
+    {
+      "source": "/drug-interactions",
+      "destination": "/drug-interactions.html"
+    },
+    {
+      "source": "/osce-skills",
+      "destination": "/osce-skills.html"
+    },
+    {
+      "source": "/sbar-handover",
+      "destination": "/sbar-handover.html"
+    },
+    {
+      "source": "/emergency-protocols",
+      "destination": "/emergency-protocols.html"
+    },
+    {
+      "source": "/clinical-guides",
+      "destination": "/clinical-guides.html"
+    },
+    {
+      "source": "/ai-dictionary",
+      "destination": "/ai-dictionary.html"
+    },
+    {
+      "source": "/lecture-explainer",
+      "destination": "/lecture-explainer.html"
+    },
+    {
+      "source": "/pharmacy",
+      "destination": "/pharmacy.html"
+    },
+    {
+      "source": "/:path((?!assets/).*)",
+      "destination": "/index.html"
+    }
   ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(self)" },
-        { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains; preload" }
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(self)"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=63072000; includeSubDomains; preload"
+        }
       ]
     },
     {
       "source": "/assets/(.*)",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
       ]
     }
   ]
