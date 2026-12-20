@@ -19,6 +19,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { askPuterAI } from '../lib/puterAi';
+import { pdfLinesFromItems, pptxLinesFromXml } from '../lib/slideText';
 
 // ============================================================================
 // قسم "اشرح لي المحاضرة": بياخد ملف محاضرة (PDF أو PowerPoint) ويطلّع منه مادة
@@ -123,52 +124,6 @@ async function ensureJSZip(): Promise<any> {
 
 // ------------------------------- قراءة ملف PDF -------------------------------
 
-// بنجمع كلمات كل سطر مع بعض حسب ارتفاعها على الصفحة، عشان النص يطلع سطور
-// مفهومة مش كلمات مبعترة.
-function groupPdfTextItems(items: any[]): string {
-  type Line = { y: number; height: number; parts: { x: number; str: string }[] };
-  const lines: Line[] = [];
-
-  for (const item of items) {
-    const str = String(item?.str ?? '');
-    if (!str.trim()) continue;
-    const transform = item.transform || [1, 0, 0, 1, 0, 0];
-    const y = Number(transform[5]) || 0;
-    const x = Number(transform[4]) || 0;
-    const height = Math.abs(Number(item.height) || Number(transform[3]) || 10);
-    let line = lines.find((l) => Math.abs(l.y - y) <= Math.max(2, height * 0.4));
-    if (!line) {
-      line = { y, height, parts: [] };
-      lines.push(line);
-    }
-    line.parts.push({ x, str });
-  }
-
-  lines.sort((a, b) => b.y - a.y);
-
-  let out = '';
-  let previousY: number | null = null;
-  let previousHeight = 12;
-  for (const line of lines) {
-    const text = line.parts
-      .sort((a, b) => a.x - b.x)
-      .map((p) => p.str)
-      .join(' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    if (!text) continue;
-    if (previousY !== null) {
-      const gap = previousY - line.y;
-      if (gap > previousHeight * 1.9) out += '\n\n';
-      else out += '\n';
-    }
-    out += text;
-    previousY = line.y;
-    previousHeight = line.height || 12;
-  }
-  return out.trim();
-}
-
 async function renderPdfPageToBlob(page: any): Promise<Blob | null> {
   try {
     const base = page.getViewport({ scale: 1 });
@@ -223,7 +178,7 @@ async function readPdfPages(
     let text = '';
     try {
       const content = await page.getTextContent();
-      text = groupPdfTextItems(content.items || []);
+      text = pdfLinesFromItems(content.items || []);
     } catch (error) {
       console.error('تعذر قراءة نص السلايد', i, error);
     }
@@ -283,16 +238,10 @@ async function readPptxPages(
     const slidePath = slidePaths[index];
     const label = `سلايد ${index + 1}`;
     const xml = await zip.file(slidePath).async('string');
-    const doc = new DOMParser().parseFromString(xml, 'application/xml');
 
-    // نص السلايد: بنجمع كل باراجراف (a:p) وكل قطعة نص جواه (a:t)
-    const paragraphs = Array.from(doc.getElementsByTagName('a:p'));
-    const lines: string[] = [];
-    for (const paragraph of paragraphs) {
-      const pieces = Array.from(paragraph.getElementsByTagName('a:t')).map((node) => node.textContent || '');
-      const line = pieces.join('').replace(/\s+/g, ' ').trim();
-      if (line) lines.push(line);
-    }
+    // نص السلايد: باراجرافات عادية + صفوف الجداول بخاناتها مفصولة بـ " | "
+    // (شوف src/lib/slideText.ts — الجداول بتتقرا من <a:tbl> نفسها)
+    const lines = pptxLinesFromXml(xml);
     let text = lines.join('\n');
 
     // صور السلايد (بتفيدنا لو السلايد صورة/رسمة)
@@ -415,6 +364,7 @@ EX: ...
 - العناوين (Titles) بتتحول لنقاط برضه.
 - ممنوع JSON، وممنوع علامات \`\`\`، وممنوع أي تعليق منك على الشغل.
 - لو السطر مش إنجليزي (عربي مثلاً): سيب EN زي ما هو، وحط AR نفس النص، وEX الشرح بالمصري.
+- السطر اللي فيه علامة | هو صف في جدول: خليه نقطة واحدة، وحافظ على ترتيب الأعمدة زي ما هو، وافصل بين الخانات بـ | في EN و AR. متقولش إنه ناقص أو مكسور ولا تنصح بمراجعة الجدول.
 - الاختصارات الطبية زي BP و IV و NPO و PPH: فكّها في EX.
 - AR و EX قصيرين ومباشرين، من غير مقدمات ولا خاتمة.
 - لو حاجة في النص مش مفهومة أو ناقصة، اكتبها في EN زي ما هي ووضّح في EX إنها محتاجة مراجعة من المحاضرة.`;
