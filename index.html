@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+
+    <script>
+      // ------------------------------------------------------------------
+      // حارس التشغيل — لازم يبقى أول حاجة في الصفحة.
+      // بيشتغل قبل أي ملف ستايل أو سكريبت خارجي، عشان حتى لو جوجل فونتس
+      // أو أي CDN اتعلّق، الصفحة تعرف تشتغل وتصلّح نفسها.
+      //
+      // القواعد:
+      //  - مفيش مؤقّت بيعلن فشل. التحميل البطيء مش فشل: بنطمن المستخدم
+      //    إننا لسه بنحمّل، وبنسيبه يكمل.
+      //  - أي فشل حقيقي في ملف التطبيق بيتعاد تحميله تلقائيًا (٤ محاولات
+      //    بفاصل متزايد)، وبنطلب نسخة جديدة من الصفحة نفسها عشان لو
+      //    الصفحة المحفوظة قديمة وبتشاور على ملف مش موجود، نستخدم الجديد.
+      //  - لو كله فشل: شاشة خطأ بتوضح السبب الحقيقي، وبتحاول لوحدها
+      //    من غير ما المستخدم يدوس أي زرار.
+      // ------------------------------------------------------------------
+      (function () {
+        var LOADER_ID = 'boot-loader';
+        var RELOAD_KEY = 'nursawy_boot_reloads';
+        var SLOW_HINT_MS = 6000;
+        var SCRIPT_RETRY_DELAYS = [800, 2000, 4500, 8000];
+        var AUTO_RELOAD_DELAYS = [6000, 12000, 25000, 40000];
+        var MAX_AUTO_RELOADS = 4;
+
+        var mounted = false;
+        var showingError = false;
+        var scriptAttempt = 0;
+        var timers = [];
+
+        function byId(id) {
+          return document.getElementById(id);
+        }
+        function appLoader() {
+          return byId(LOADER_ID);
+        }
+        function later(fn, ms) {
+          var id = window.setTimeout(fn, ms);
+          timers.push(id);
+          return id;
+        }
+        function clearTimers() {
+          for (var i = 0; i < timers.length; i++) window.clearTimeout(timers[i]);
+          timers = [];
+        }
+        function setLoaderText(text) {
+          var el = byId('boot-status');
+          if (el) el.textContent = text;
+        }
+        function setAutoNote(text) {
+          var el = byId('nursawy-auto-note');
+          if (el) el.textContent = text;
+        }
+        function readReloadCount() {
+          try {
+            return parseInt(window.sessionStorage.getItem(RELOAD_KEY) || '0', 10) || 0;
+          } catch (e) {
+            return 0;
+          }
+        }
+        function writeReloadCount(n) {
+          try {
+            window.sessionStorage.setItem(RELOAD_KEY, String(n));
+          } catch (e) {}
+        }
+
+        function markMounted() {
+          if (mounted || showingError) return;
+          mounted = true;
+          showingError = false;
+          clearTimers();
+          writeReloadCount(0);
+        }
+
+        // React بيمسح شاشة التحميل أول ما يرسم، فالاختفاء بتاعها معناه إن التطبيق فتح.
+        function watchMount() {
+          var root = byId('root');
+          if (!root) return;
+          if (!appLoader()) {
+            markMounted();
+            return;
+          }
+          if (!window.MutationObserver) return;
+          var observer = new window.MutationObserver(function () {
+            // شاشة الخطأ نفسها بتشيل شاشة التحميل، ودي مش "التطبيق فتح"
+            if (showingError) return;
+            if (!appLoader()) {
+              observer.disconnect();
+              markMounted();
+            }
+          });
+          observer.observe(root, { childList: true });
+        }
+
+        function isAppScript(el) {
+          if (!el || el.tagName !== 'SCRIPT') return false;
+          if (el.getAttribute && el.getAttribute('data-nursawy-app') !== null) return true;
+          var src = el.src || '';
+          return src.indexOf(window.location.origin + '/assets/') === 0;
+        }
+
+        function onAssetFailed(src) {
+          if (mounted || showingError) return;
+          if (scriptAttempt >= SCRIPT_RETRY_DELAYS.length) {
+            fail(src);
+            return;
+          }
+          var delay = SCRIPT_RETRY_DELAYS[scriptAttempt];
+          scriptAttempt++;
+          setLoaderText('بنحاول نحمل تاني…');
+          later(function () {
+            retryAppScript(src);
+          }, delay);
+        }
+
+        function retryAppScript(failedSrc) {
+          if (mounted || showingError) return;
+          fetchFreshShell().then(function (html) {
+            if (mounted || showingError) return;
+            var next = html ? findAppScriptSrc(html) : '';
+            // الصفحة الجديدة بتشاور على ملف أحدث؟ نستخدمه. غير كده نعيد نفس الملف.
+            var url = next || failedSrc;
+            if (!url) {
+              fail(failedSrc);
+              return;
+            }
+            loadAppScript(url);
+          });
+        }
+
+        // بنجيب نسخة جديدة من الصفحة نفسها (بتتخطى الكاش)، عشان نعرف اسم ملف
+        // التطبيق الحقيقي لو اللي عندنا قديم/محفوظ من نشر سابق.
+        function fetchFreshShell() {
+          var url = window.location.origin + window.location.pathname + '?nursawy_shell=' + Date.now();
+          return new Promise(function (resolve) {
+            var done = false;
+            function finish(value) {
+              if (done) return;
+              done = true;
+              resolve(value);
+            }
+            window.setTimeout(function () {
+              finish('');
+            }, 7000);
+            try {
+              window
+                .fetch(url, { cache: 'reload', credentials: 'same-origin' })
+                .then(function (response) {
+                  return response && response.ok ? response.text() : '';
+                })
+                .then(function (text) {
+                  finish(text || '');
+                })
+                .catch(function () {
+                  finish('');
+                });
+            } catch (e) {
+              finish('');
+            }
+          });
+        }
+
+        function findAppScriptSrc(html) {
+          var match = /<script[^>]+src=["']([^"']*\/assets\/[^"']+\.js)["']/i.exec(html);
+          if (!match || !match[1]) {
+            match = /<script[^>]+src=["']([^"']*\/src\/main\.tsx)["']/i.exec(html);
+          }
+          if (!match || !match[1]) return '';
+          return match[1].indexOf('http') === 0 ? match[1] : window.location.origin + match[1];
+        }
+
+        function loadAppScript(url) {
+          var script = document.createElement('script');
+          script.type = 'module';
+          script.src = url + (url.indexOf('?') === -1 ? '?' : '&') + 'nursawy_retry=' + scriptAttempt;
+          script.setAttribute('data-nursawy-app', '');
+          document.head.appendChild(script);
+        }
+
+        // هل الموقع نفسه متاح؟ لو أيوه، المشكلة في التطبيق على الجهاز مش في النت،
+        // والرسالة للمستخدم لازم تقول كده بدل ما تقوله «اتأكد من النت».
+        function probeSite() {
+          var url = window.location.origin + '/manifest.webmanifest?nursawy_probe=' + Date.now();
+          return new Promise(function (resolve) {
+            var done = false;
+            function finish(value) {
+              if (done) return;
+              done = true;
+              resolve(value);
+            }
+            window.setTimeout(function () {
+              finish(false);
+            }, 6000);
+            try {
+              window
+                .fetch(url, { cache: 'no-store' })
+                .then(function (response) {
+                  finish(!!(response && response.ok));
+                })
+                .catch(function () {
+                  finish(false);
+                });
+            } catch (e) {
+              finish(false);
+            }
+          });
+        }
+
+        function fail() {
+          if (mounted || showingError) return;
+          showingError = true;
+          clearTimers();
+          probeSite().then(function (reachable) {
+            if (mounted) return;
+            renderError(reachable);
+          });
+        }
+
+        function renderError(reachable) {
+          var root = byId('root');
+          if (!root) return;
+          var detail = reachable
+            ? 'الموقع شغال، بس التطبيق ما اتحمّلش على الجهاز ده. بنجرب تلقائيًا.'
+            : 'مفيش اتصال بالنت دلوقتي. أول ما يرجع هنحاول لوحدنا.';
+          root.innerHTML =
+            '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#020617;color:#e2e8f0;font-family:Tajawal,system-ui,sans-serif;padding:24px;text-align:center">' +
+            '<div style="max-width:320px">' +
+            '<p style="font-size:19px;font-weight:800;margin:0 0 8px">تعذر التحميل</p>' +
+            '<p id="nursawy-error-detail" style="font-size:14px;color:#94a3b8;margin:0 0 20px;line-height:1.7">' +
+            detail +
+            '</p>' +
+            '<button type="button" id="nursawy-retry-btn" style="background:#7c3aed;color:#fff;border:0;border-radius:12px;padding:12px 24px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer">جرب تاني</button>' +
+            '<p id="nursawy-auto-note" style="font-size:12px;color:#64748b;margin:14px 0 0;line-height:1.7">هنجرب لوحدنا بعد شوية…</p>' +
+            '</div></div>';
+          var button = byId('nursawy-retry-btn');
+          if (button) {
+            button.addEventListener('click', function () {
+              writeReloadCount(0);
+              hardReload();
+            });
+          }
+          scheduleAutoReload();
+        }
+
+        // الاستشفاء الذاتي: بنعيد المحاولة من غير ما نستنى المستخدم يدوس.
+        function scheduleAutoReload() {
+          if (mounted || !showingError) return;
+          if (navigator.onLine === false) {
+            setAutoNote('النت مقفول على الجهاز دلوقتي. أول ما يرجع بنجرب لوحدنا.');
+            return;
+          }
+          var attempt = readReloadCount();
+          if (attempt >= MAX_AUTO_RELOADS) {
+            setAutoNote('جربنا كذا مرة. اقفل التطبيق وافتحه تاني، أو اتأكد من النت.');
+            return;
+          }
+          var delay = AUTO_RELOAD_DELAYS[Math.min(attempt, AUTO_RELOAD_DELAYS.length - 1)];
+          setAutoNote('هنجرب تلقائيًا خلال ' + Math.round(delay / 1000) + ' ثانية…');
+          later(function () {
+            writeReloadCount(attempt + 1);
+            hardReload();
+          }, delay);
+        }
+
+        // إعادة تحميل بعنوان جديد: بتتخطى كاش المتصفح وكاش الـ Service Worker
+        // القديم (اللي كان بيرجّع الصفحة القديمة من غير ما يسأل النت).
+        function hardReload() {
+          try {
+            var url = new URL(window.location.href);
+            url.searchParams.set('nursawy_reload', String(Date.now()));
+            window.location.replace(url.toString());
+          } catch (e) {
+            window.location.reload();
+          }
+        }
+
+        // أي Service Worker قديم (زي nursawy-cache-v2) بياخد ملف sw.js الجديد،
+        // اللي بيمسح الكاش ويلغي تسجيل نفسه. مفيش تسجيل جديد هنا.
+        function refreshServiceWorkers() {
+          if (!('serviceWorker' in navigator)) return;
+          try {
+            navigator.serviceWorker
+              .getRegistrations()
+              .then(function (registrations) {
+                for (var i = 0; i < registrations.length; i++) {
+                  try {
+                    registrations[i].update();
+                  } catch (e) {}
+                }
+              })
+              .catch(function () {});
+          } catch (e) {}
+        }
+
+        window.__nursawyBootFail = function () {
+          fail();
+        };
+
+        // فشل تحميل ملف التطبيق: شبكة قطعت، أو الصفحة المحفوظة بتشاور على ملف قديم.
+        window.addEventListener(
+          'error',
+          function (event) {
+            if (mounted || showingError) return;
+            var target = event.target;
+            if (isAppScript(target)) {
+              onAssetFailed(target.src || '');
+              return;
+            }
+            // خطأ في تنفيذ ملف التطبيق نفسه (مش أخطاء التطبيق بعد ما يشتغل)
+            if (
+              (!target || target === window) &&
+              event.filename &&
+              event.filename.indexOf('/assets/') !== -1 &&
+              appLoader()
+            ) {
+              onAssetFailed(event.filename);
+            }
+          },
+          true
+        );
+
+        window.addEventListener('online', function () {
+          if (showingError && !mounted) scheduleAutoReload();
+        });
+
+        // بطء مش فشل: بنطمن المستخدم بس، ومفيش شاشة خطأ من المؤقّت.
+        later(function () {
+          if (mounted || showingError) return;
+          setLoaderText('النت بطيء شوية… لسه بنحمّل.');
+          later(function () {
+            if (mounted || showingError) return;
+            setLoaderText('لسه بنحمّل… استنى شوية كمان.');
+          }, 12000);
+        }, SLOW_HINT_MS);
+
+        function init() {
+          watchMount();
+          refreshServiceWorkers();
+        }
+
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', init);
+        } else {
+          init();
+        }
+      })();
+    </script>
+
+    <title>Nursawy | منصة التمريض الإكلينيكي المتقدم بالذكاء الاصطناعي</title>
+    <meta name="description" content="Nursawy منصة التمريض الإكلينيكي بالذكاء الاصطناعي: قاموس طبي فوري، مهارات OSCE تفاعلية، حاسبة محاليل وريدية، بروتوكولات طوارئ، تقارير SBAR، وأدلة سريرية — عربي ومجاني لطلاب وممارسي التمريض." />
+    <meta name="keywords" content="تمريض, nursing, OSCE, SBAR, محاليل وريدية, ذكاء اصطناعي طبي, تمريض إكلينيكي, منصة تمريض" />
+    <meta name="author" content="Nursawy" />
+    <link rel="canonical" href="https://nursawylogin.vercel.app" />
+
+    <!-- Open Graph / مشاركة السوشيال ميديا -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://nursawylogin.vercel.app/" />
+    <meta property="og:site_name" content="Nursawy" />
+    <meta property="og:title" content="Nursawy | منصة التمريض الإكلينيكي المتقدم" />
+    <meta property="og:description" content="منصة تمريضية ذكية بالذكاء الاصطناعي: قاموس طبي فوري، مهارات OSCE، حاسبة محاليل، تقارير SBAR، ومحاكي حالات إكلينيكية." />
+    <meta property="og:image" content="/icon.svg" />
+    <meta property="og:locale" content="ar_AR" />
+
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Nursawy | منصة التمريض الإكلينيكي المتقدم" />
+    <meta name="twitter:description" content="منصة تمريضية ذكية بالذكاء الاصطناعي لطلاب وممارسي التمريض." />
+    <meta name="twitter:image" content="/icon.svg" />
+
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#7c3aed" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Nursawy" />
+
+    <!--
+      ملفات الستايل الخارجية بتتحمّل من غير ما توقف الصفحة:
+      لو جوجل فونتس أو unpkg اتعلّقوا، التطبيق بيفتح عادي بالخط الافتراضي
+      والخط الحقيقي بيلحق يظهر أول ما يوصل.
+    -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap"></noscript>
+
+    <!-- Leaflet (خرائط قسم الصيدليات) — مجاني ولا يحتاج مفتاح API -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""></noscript>
+  </head>
+  <body class="bg-slate-950 font-['Tajawal',sans-serif] text-slate-100 antialiased selection:bg-purple-500 selection:text-white">
+    <div id="root">
+      <!-- شاشة تحميل بسيطة: بتفضل ظاهرة لحد ما React يرسم، وأول ما يرسم بيمسحها -->
+      <div id="boot-loader" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#020617;color:#94a3b8;font-family:'Tajawal',system-ui,-apple-system,sans-serif">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:14px">
+          <div style="width:38px;height:38px;border:2px solid #7c3aed;border-top-color:transparent;border-radius:50%;animation:nursawy-boot-spin .8s linear infinite"></div>
+          <p id="boot-status" style="margin:0;font-size:14px">جارِ تحميل Nursawy...</p>
+        </div>
+      </div>
+      <style>@keyframes nursawy-boot-spin{to{transform:rotate(360deg)}}</style>
+    </div>
+
+    <noscript>
+      <div style="padding:24px;text-align:center;background:#020617;color:#e2e8f0;font-family:'Tajawal',system-ui,sans-serif">
+        Nursawy محتاج JavaScript عشان يشتغل. فعّله في المتصفح وجرب تاني.
+      </div>
+    </noscript>
+
+    <script type="module" src="/src/main.tsx" data-nursawy-app></script>
+
+    <!--
+      سكريبتات خارجية: بعد ملف التطبيق عشان لو أي CDN منهم اتعلّق،
+      التطبيق يبقى فتح خلاص ومستنيش حد.
+    -->
+    <script src="https://js.puter.com/v2/" defer></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  </body>
+</html>
